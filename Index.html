@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5, user-scalable=yes">
+  <title>Flower Idioms Garden</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+      user-select: none;
+    }
+    body {
+      background: #f3efe6;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .game-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      max-width: 100%;
+      max-height: 100%;
+      overflow: hidden;
+      background-color: #d9d0c0;
+    }
+    /* фон – растянут, пропорционально, без обрезки */
+    .garden-bg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      object-position: center;
+      pointer-events: none;
+    }
+    /* слой кликабельных предметов */
+    .items-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .item {
+      position: absolute;
+      pointer-events: auto;
+      cursor: pointer;
+      transition: filter 0.15s, transform 0.1s;
+      filter: drop-shadow(0 0 8px rgba(255, 240, 200, 0.6)) drop-shadow(0 0 15px rgba(255, 220, 150, 0.3));
+      animation: gentleSway 3s ease-in-out infinite alternate;
+      will-change: transform;
+      width: 13vw;
+      max-width: 110px;
+      min-width: 50px;
+    }
+    /* указатель чуть крупнее */
+    .item[data-id="10"] {
+      width: 18vw;
+      max-width: 150px;
+      min-width: 64px;
+    }
+    @media (max-width: 700px) {
+      .item {
+        width: 17vw;
+        min-width: 64px;
+      }
+      .item[data-id="10"] {
+        width: 22vw;
+        min-width: 76px;
+      }
+    }
+    @media (max-width: 480px) {
+      .item {
+        width: 20vw;
+        min-width: 72px;
+      }
+      .item[data-id="10"] {
+        width: 26vw;
+        min-width: 80px;
+      }
+    }
+    .item:hover {
+      filter: drop-shadow(0 0 14px #ffe8b0) drop-shadow(0 0 30px #ffd58c);
+      transform: scale(1.03);
+    }
+    .item:active {
+      transform: scale(0.94);
+    }
+    @keyframes gentleSway {
+      0% { transform: rotate(-2deg) translateY(0px); }
+      100% { transform: rotate(2deg) translateY(-4px); }
+    }
+    /* карточка-стикер (центр, flip) */
+    .card-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      pointer-events: none;
+      z-index: 50;
+    }
+    .card-wrapper {
+      pointer-events: auto;
+      width: 86%;
+      max-width: 540px;
+      aspect-ratio: 4 / 3;
+      perspective: 1400px;
+      cursor: default;
+    }
+    .flip-card {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transition: transform 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+      transform-style: preserve-3d;
+      border-radius: 28px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.2), 0 8px 20px rgba(0,0,0,0.1);
+    }
+    .flip-card.flipped {
+      transform: rotateY(180deg);
+    }
+    .card-face {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      backface-visibility: hidden;
+      border-radius: 28px;
+      background: #fcf6ed;
+      background-image: radial-gradient(circle at 20% 30%, #fff6e8 0%, #f5e7d4 90%);
+      box-shadow: inset 0 0 0 1px #f3e2cc, inset 0 0 20px #f0dcc4;
+      padding: 1.5rem 1.5rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      color: #2c241b;
+      font-weight: 500;
+      border: 2px solid #eadbc4;
+    }
+    .card-face h2 {
+      font-size: clamp(1.6rem, 6vw, 2.8rem);
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      margin: 0.2rem 0;
+      line-height: 1.2;
+      color: #1f1a14;
+    }
+    .card-face .meaning-block {
+      margin-top: 0.75rem;
+      width: 100%;
+      text-align: left;
+      font-size: clamp(0.95rem, 2.5vw, 1.3rem);
+      line-height: 1.4;
+    }
+    .card-face .meaning-block strong {
+      display: inline-block;
+      min-width: 5rem;
+      color: #3f3225;
+    }
+    .card-face .meaning-block .example {
+      margin-top: 0.5rem;
+      font-style: normal;
+      background: rgba(235, 215, 190, 0.2);
+      padding: 0.5rem 0.8rem;
+      border-radius: 20px;
+      border-left: 4px solid #c6ad8b;
+      font-size: clamp(0.85rem, 2vw, 1.1rem);
+    }
+    .card-back {
+      transform: rotateY(180deg);
+      justify-content: center;
+      align-items: center;
+      text-align: left;
+    }
+    .card-back .meaning-block {
+      margin: 0.2rem 0;
+    }
+    .close-btn {
+      position: absolute;
+      top: 14px;
+      right: 18px;
+      background: #efe4d4;
+      border: none;
+      border-radius: 40px;
+      width: 44px;
+      height: 44px;
+      font-size: 24px;
+      line-height: 44px;
+      text-align: center;
+      color: #3d3227;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.05);
+      cursor: pointer;
+      pointer-events: auto;
+      transition: 0.15s;
+      font-weight: 300;
+      border: 1px solid #dac9b4;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .close-btn:hover {
+      background: #f5e9db;
+      transform: scale(1.05);
+    }
+    .card-face .sub {
+      font-size: clamp(0.75rem, 1.8vw, 1rem);
+      opacity: 0.7;
+      margin-bottom: 0.25rem;
+      letter-spacing: 0.04em;
+    }
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+<div class="game-container" id="gameContainer">
+  <!-- фон -->
+  <img class="garden-bg" src="фон.jpg" alt="garden" loading="eager">
+  <!-- слой предметов -->
+  <div class="items-layer" id="itemsLayer"></div>
+  <!-- карточка -->
+  <div class="card-overlay" id="cardOverlay">
+    <div class="card-wrapper" id="cardWrapper">
+      <div class="flip-card" id="flipCard">
+        <!-- лицевая сторона (идиома) -->
+        <div class="card-face card-front" id="cardFront">
+          <h2 id="idiomTitle">🌿</h2>
+          <div class="sub">tap to flip</div>
+          <button class="close-btn" id="closeFrontBtn" aria-label="close">✕</button>
+        </div>
+        <!-- задняя сторона (meaning + example) -->
+        <div class="card-face card-back" id="cardBack">
+          <div class="meaning-block">
+            <div style="margin-bottom: 0.4rem;"><strong>Meaning:</strong> <span id="meaningText">—</span></div>
+            <div class="example"><strong>Example:</strong> <span id="exampleText">—</span></div>
+          </div>
+          <button class="close-btn" id="closeBackBtn" aria-label="close">✕</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  (function() {
+    // ------ данные идиом ------
+    const idiomData = {
+      "1": { // Лилия с бутоном
+        idiom: "To nip it in the bud",
+        meaning: "To stop a problem before it has a chance to fully develop",
+        example: "The printer is making a weird noise, so I'm going to call IT to nip it in the bud before it breaks completely."
+      },
+      "2": { // Фиалка
+        idiom: "To be a shrinking violet",
+        meaning: "A very shy, timid, or modest person who doesn't like attention. (Almost always used in the negative)",
+        example: "She is no shrinking violet—she'll tell the boss exactly what she thinks."
+      },
+      "3": { // Роза 1
+        idiom: "To come up roses",
+        meaning: "To turn out perfectly or successfully, especially after difficulties.",
+        example: "Don't worry about the presentation; I'm sure everything will come up roses in the end."
+      },
+      "4": { // Роза 4
+        idiom: "To stop and smell the roses",
+        meaning: "To take time to enjoy the simple, pleasant things in life instead of rushing around all the time.",
+        example: "You work too hard. You need to take a vacation and stop and smell the roses for once."
+      },
+      "5": { // Лилия
+        idiom: "To gild the lily",
+        meaning: "To try to improve something that is already beautiful or perfect, which is unnecessary.",
+        example: "The house has gorgeous original woodwork; painting it white would just be gilding the lily."
+      },
+      "6": { // Незабудка 1
+        idiom: "To push up daisies",
+        meaning: "A humorous way to say someone is dead and buried.",
+        example: "If I have to listen to that loud music all night, I'll be pushing up daisies by morning!"
+      },
+      "7": { // Роза 2
+        idiom: "A rose by any other name",
+        meaning: "What something is called doesn't matter as much as what it actually is.",
+        example: "Call it 'fries' or 'chips,' but a rose by any other name—they're still delicious with ketchup."
+      },
+      "8": { // Незабудка 2
+        idiom: "Fresh as a daisy",
+        meaning: "To be full of energy and looking clean and healthy, especially after waking up or resting.",
+        example: "I thought I'd be exhausted, but after that quick nap I feel as fresh as a daisy."
+      },
+      "9": { // Роза 3
+        idiom: "To be a bed of roses",
+        meaning: "A situation or job that is easy, comfortable, and pleasant. (Almost always used in the negative).",
+        example: "Being a parent isn't always a bed of roses, but it's incredibly rewarding."
+      },
+      "10": { // Указатель
+        idiom: "To lead someone up the garden path",
+        meaning: "To deceive or mislead someone, often by making them believe something that isn't true.",
+        example: "He led me up the garden path about my future salary, and now I get less money than I expected."
+      }
+    };
+
+    // ------ порядок и имена файлов (по заданию) ------
+    const itemsOrder = [
+      { id: "1", file: "Лилия с бутоном.png" },
+      { id: "2", file: "Фиалка.png" },
+      { id: "3", file: "Роза 1.png" },
+      { id: "4", file: "Роза 4.png" },
+      { id: "5", file: "Лилия.png" },
+      { id: "6", file: "Незабудка 1.png" },
+      { id: "7", file: "Роза 2.png" },
+      { id: "8", file: "Незабудка 2.png" },
+      { id: "9", file: "Роза 3.png" },
+      { id: "10", file: "Указатель.png" }
+    ];
+
+    // ------ расстановка: нижняя треть, зигзаг (10 элементов) ------
+    function placeItems() {
+      const layer = document.getElementById('itemsLayer');
+      if (!layer) return;
+      const container = document.getElementById('gameContainer');
+      const rect = container.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+      // нижняя треть по вертикали: от 66% до 100%
+      const topStart = h * 0.66;
+      const bottomEnd = h * 0.94;
+      const rows = 2;      // 2 ряда зигзагом
+      const cols = 5;     // 5 столбцов
+      const marginX = w * 0.04;
+      const marginY = (bottomEnd - topStart) * 0.1;
+      const cellW = (w - marginX * 2) / cols;
+      const cellH = (bottomEnd - topStart - marginY * 2) / rows;
+
+      itemsOrder.forEach((item, index) => {
+        const col = index % cols;
+        const row = Math.floor(index / cols) % rows;
+        // зигзаг: для чётных рядов сдвиг влево/вправо, но сохраняем порядок
+        let xOffset = 0;
+        if (row === 1) {
+          // второй ряд смещаем на пол-ячейки вправо (или влево – для зигзага)
+          xOffset = cellW * 0.5;
+        }
+        // дополнительный микросдвиг для красоты
+        const x = marginX + col * cellW + (cellW * 0.2) + xOffset * 0.6;
+        const y = topStart + marginY + row * cellH + (cellH * 0.15);
+        // ограничим, чтобы не вылезало
+        const clampX = Math.min(Math.max(x, w * 0.02), w * 0.88);
+        const clampY = Math.min(Math.max(y, topStart + 2), bottomEnd - 10);
+        const el = document.createElement('img');
+        el.src = item.file;
+        el.alt = item.file;
+        el.dataset.id = item.id;
+        el.className = 'item';
+        el.style.left = clampX + 'px';
+        el.style.top = clampY + 'px';
+        el.style.transform = 'translate(-50%, -50%)';
+        // если указатель – даём отдельный класс
+        if (item.id === '10') {
+          el.classList.add('pointer-item');
+        }
+        layer.appendChild(el);
+      });
+    }
+
+    // ------ звук (Web Audio) ------
+    function playTing() {
+      try {
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = 880; // A5
+        gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.25);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.25);
+      } catch (e) {
+        // fallback без звука
+      }
+    }
+
+    // ------ управление карточкой ------
+    let currentId = null;
+    const overlay = document.getElementById('cardOverlay');
+    const flipCard = document.getElementById('flipCard');
+    const cardFront = document.getElementById('cardFront');
+    const cardBack = document.getElementById('cardBack');
+    const idiomTitle = document.getElementById('idiomTitle');
+    const meaningText = document.getElementById('meaningText');
+    const exampleText = document.getElementById('exampleText');
+
+    function showCard(id) {
+      const data = idiomData[id];
+      if (!data) return;
+      currentId = id;
+      // заполняем
+      idiomTitle.textContent = data.idiom;
+      meaningText.textContent = data.meaning;
+      exampleText.textContent = data.example;
+      // показываем лицевую сторону (сбрасываем переворот)
+      flipCard.classList.remove('flipped');
+      overlay.classList.remove('hidden');
+    }
+
+    function hideCard() {
+      overlay.classList.add('hidden');
+      flipCard.classList.remove('flipped');
+      currentId = null;
+    }
+
+    // переворот по клику на лицевую сторону (не по кнопке)
+    function flipToBack(e) {
+      if (e.target.closest('.close-btn')) return;
+      if (!flipCard.classList.contains('flipped')) {
+        flipCard.classList.add('flipped');
+      }
+    }
+    // переворот обратно (если клик на заднюю сторону но не на кнопку)
+    function flipToFront(e) {
+      if (e.target.closest('.close-btn')) return;
+      if (flipCard.classList.contains('flipped')) {
+        flipCard.classList.remove('flipped');
+      }
+    }
+
+    // события закрытия
+    document.getElementById('closeFrontBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      hideCard();
+    });
+    document.getElementById('closeBackBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      hideCard();
+    });
+    // клик по лицевой стороне (переворот)
+    cardFront.addEventListener('click', flipToBack);
+    // клик по задней стороне (переворот обратно) – по желанию
+    cardBack.addEventListener('click', flipToFront);
+
+    // клик по оверлею (вне карточки) не закрывает, только по кнопке
+
+    // ------ обработка клика по предмету ------
+    function handleItemClick(e) {
+      const target = e.currentTarget;
+      const id = target.dataset.id;
+      if (!id || !idiomData[id]) return;
+      playTing();
+      showCard(id);
+    }
+
+    // инициализация: ждём загрузки домена
+    document.addEventListener('DOMContentLoaded', function() {
+      placeItems();
+      // добавляем слушатели на предметы
+      document.querySelectorAll('.item').forEach(el => {
+        el.addEventListener('click', handleItemClick);
+        // для тач-устройств дополнительно
+        el.addEventListener('touchstart', function(e) {
+          // чтобы не было двойного срабатывания
+        }, { passive: true });
+      });
+      // скрываем карточку по умолчанию
+      overlay.classList.add('hidden');
+    });
+
+    // перерасчёт позиций при изменении размера (для адаптивности – пересоздаём слой)
+    let resizeTimer;
+    window.addEventListener('resize', function() {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        const layer = document.getElementById('itemsLayer');
+        if (layer) {
+          layer.innerHTML = '';
+          placeItems();
+          document.querySelectorAll('.item').forEach(el => {
+            el.addEventListener('click', handleItemClick);
+          });
+        }
+      }, 200);
+    });
+
+  })();
+</script>
+</body>
+</html>
